@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  password   String
+  full_name  String
+  role       String   @default("viewer")
+  created_at DateTime @default(now())
+
+  auditLogs AuditLog[]
+  invoices  Invoice[]
+}
+
+model Client {
+  id      String   @id @default(uuid())
+  name    String
+  address String?
+  nif     String?
+  phone   String?
+  email   String?
+
+  invoices Invoice[]
+}
+
+model Invoice {
+  id             String   @id @default(uuid())
+  invoice_number String   @unique
+  status         String   @default("draft")
+  issue_date     DateTime
+  due_date       DateTime
+  subtotal       String
+  tax            String
+  total          String
+  deleted_at     DateTime?
+  created_at     DateTime @default(now())
+  created_by     String
+  client_id      String
+
+  client   Client          @relation(fields: [client_id], references: [id])
+  creator  User            @relation(fields: [created_by], references: [id])
+  lines    InvoiceLine[]
+  payments InvoicePayment[]
+}
+
+model InvoiceLine {
+  id          String   @id @default(uuid())
+  invoice_id  String
+  description String
+  quantity    String
+  unit_price  String
+  tax_rate    String
+  total       String
+
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+}
+
+model InvoicePayment {
+  id             String   @id @default(uuid())
+  invoice_id     String
+  amount         String
+  payment_date   DateTime
+  payment_method String
+  note           String?
+
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+}
+
+model CashMovement {
+  id               String    @id @default(uuid())
+  type             String
+  amount           String
+  category         String
+  payment_method   String
+  occurred_at      DateTime
+  related_invoice  String?
+  deleted_at       DateTime?
+
+  @@map("CashMovement")
+}
+
+model Expense {
+  id               String    @id @default(uuid())
+  title            String
+  amount           String
+  category         String
+  vendor           String?
+  date             DateTime
+  attachment_path  String?
+  deleted_at       DateTime?
+
+  @@map("Expense")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  user_id      String
+  action       String
+  target_table String
+  target_id    String?
+  payload      String?
+  created_at   DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
